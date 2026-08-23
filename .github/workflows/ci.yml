@@ -37,10 +37,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # -x follows the `# shellcheck source=` directive, and SCRIPTDIR resolves its
+      # relative path against the script rather than the working directory. Without both,
+      # the sourced file is invisible and every variable it consumes reads as unused.
       - name: Shellcheck
         run: |
           docker run --rm -v "$PWD:/repo" -w /repo koalaman/shellcheck:stable \
-            arch-check-base.sh sample/arch-check.sh
+            -x --source-path=SCRIPTDIR arch-check-base.sh sample/arch-check.sh
 
       - name: Sample passes the arch check
         run: ./sample/arch-check.sh
