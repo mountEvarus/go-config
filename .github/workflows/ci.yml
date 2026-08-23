@@ -1,0 +1,58 @@
+name: CI
+
+# Proves the two shared artifacts still work before any project picks them up via a
+# submodule bump. The sample exists precisely so this runs: it exercises arch-check-base.sh
+# end to end, and the negative step proves the checks actually fire rather than passing
+# vacuously.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  config:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Unpinned on purpose: the point of this job is to find out when the newest
+      # golangci-lint stops accepting this config, not to freeze a version that agrees.
+      - name: Validate .golangci.yml
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo golangci/golangci-lint:latest \
+            golangci-lint config verify --config .golangci.yml
+
+  arch-check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Shellcheck
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo koalaman/shellcheck:stable \
+            arch-check-base.sh sample/arch-check.sh
+
+      - name: Sample passes the arch check
+        run: ./sample/arch-check.sh
+
+      - name: Violations are actually caught
+        run: |
+          tmp=$(mktemp -d)
+          cp -r arch-check-base.sh sample "$tmp/"
+          cd "$tmp/sample"
+          echo 'func bad(w http.ResponseWriter) { http.Error(w, "x", 500) }' >> internal/widget/handler.go
+          if ./arch-check.sh; then
+            echo "::error::arch-check passed a known violation — the checks are not firing"
+            exit 1
+          fi
+          echo "negative test: violation correctly rejected"

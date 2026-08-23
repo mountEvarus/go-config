@@ -1,0 +1,39 @@
+version: "2"
+
+# Canonical golangci-lint config for the Go API projects that vendor this repo.
+# Referenced via --config from each project's Makefile — never copied per-project.
+# goimports auto-detects the module name from go.mod, so no local-prefixes needed.
+
+linters:
+  default: none
+  enable:
+    - bodyclose
+    - errcheck
+    - errorlint
+    - gocritic
+    - govet
+    - ineffassign
+    - misspell
+    - noctx
+    - staticcheck
+    - unconvert
+    - unused
+
+  settings:
+    errcheck:
+      check-type-assertions: true
+      check-blank: false
+
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters:
+          - errcheck
+          - gocritic
+
+formatters:
+  enable:
+    - goimports
+
+issues:
+  max-same-issues: 0
