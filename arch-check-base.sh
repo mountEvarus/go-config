@@ -157,7 +157,7 @@ for dir in "$INTERNAL"/*/; do
     domain=$(basename "$dir")
 
     # Skip shared infrastructure packages
-    if echo "$domain" | grep -qE "^($INFRA)$"; then
+    if grep -qE "^($INFRA)$" <<< "$domain"; then
         continue
     fi
 
