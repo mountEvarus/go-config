@@ -6,6 +6,9 @@ Shared Go tooling for the API projects. Sibling to
 submodule under `packages/`.
 
 Public on purpose. Nothing here is secret, and a public submodule needs no token to clone.
+It holds no data and runs nothing itself.
+
+Notion page: https://app.notion.com/p/41f3d2146787812993f3fb08b3a6cbd7
 
 ```
 .golangci.yml                the canonical linter config
@@ -39,10 +42,8 @@ changes and quietly drifts, which is the whole failure mode this repo exists to 
 `golangci-lint` v2 schema. Formatting is `goimports`, which reads the module name from
 `go.mod`, so there is no `local-prefixes` to keep in sync per project.
 
-Enabled: `bodyclose`, `errcheck`, `errorlint`, `gocritic`, `govet`, `ineffassign`,
-`misspell`, `noctx`, `staticcheck`, `unconvert`, `unused`. `default: none` means that list
-is exhaustive: enabling a linter is a deliberate act, and an upgrade cannot switch new ones
-on behind your back.
+`default: none` means the `enable` list in `.golangci.yml` is exhaustive: enabling a linter is
+a deliberate act, and an upgrade cannot switch new ones on behind your back.
 
 `errcheck` runs with `check-type-assertions`, so `x := i.(T)` must be `x, ok := i.(T)`.
 Unchecked assertions panic on the wrong type, and in an HTTP handler that takes the process
@@ -63,7 +64,7 @@ CI runs `config verify` for exactly this reason.
 
 ## The architecture checks
 
-`arch-check-base.sh` is sourced, not executed. Each project sets three variables and gets
+`arch-check-base.sh` is sourced, not executed. Each project sets the variables below and gets
 the shared rules, so a new rule lands everywhere on the next submodule bump.
 
 `api/scripts/arch-check.sh` in a consuming project:
@@ -93,7 +94,7 @@ instead of hiding among the plumbing.
 
 | Rule | Why |
 |---|---|
-| No SQL outside `repository.go` | keeps persistence out of the service layer and queries findable |
+| No SQL outside `repository.go` (the shared `db` and `events` packages excepted) | keeps persistence out of the service layer and queries findable |
 | No `slog` in `handler.go` | handlers parse, validate, delegate, respond; logging needs business context |
 | No `http.Error` | `respond.Error` sets a JSON content type; raw `http.Error` returns plain text and breaks clients |
 | No `os.Getenv` outside `internal/config` | one auditable place for configuration and defaults |
@@ -129,3 +130,9 @@ It deliberately skips the identity gate that `ci-config` offers. That gate needs
 request from a fork, so on a public repo it would fail every external contribution while
 protecting nothing. There is no owner identity here by design, which is what makes this repo
 publishable in the first place.
+
+## How changes reach the projects
+
+A project takes a change here when it bumps its submodule pointer, so a merged PR reaches each
+project at that project's own pace. CI here (`.github/workflows/ci.yml`) is what stops a broken
+config or a silent arch check from reaching them.
